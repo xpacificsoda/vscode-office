@@ -9,7 +9,17 @@ const markdownItPlantuml = require("markdown-it-plantuml")
 const markdownItToc = require("markdown-it-toc-done-right")
 const markdownItAnchor = require("markdown-it-anchor")
 const { exportByType } = require('./html-export')
-const markdownItMermaid = require('markdown-it-mermaid').default;
+
+function markdownItMermaidPlugin(md) {
+  const defaultFence = md.renderer.rules.fence;
+  md.renderer.rules.fence = function (tokens, idx, options, env, self) {
+    const token = tokens[idx];
+    if (token.info.trim() === 'mermaid') {
+      return '<div class="mermaid">' + md.utils.escapeHtml(token.content) + '</div>';
+    }
+    return defaultFence(tokens, idx, options, env, self);
+  };
+}
 
 async function convertMarkdown(inputMarkdownFile, config) {
 
@@ -19,12 +29,11 @@ async function convertMarkdown(inputMarkdownFile, config) {
   const content = convertMarkdownToHtml(inputMarkdownFile, type, text, config)
   const html = mergeHtml(content, uri)
 
-  // insert mermaid script
   const $ = require("cheerio").load(html);
   const containsMermaid = $('.mermaid').length > 0;
   if (containsMermaid) {
       const mermaidScript = `
-    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
     <script>mermaid.initialize({startOnLoad:true});</script>
     `;
 
@@ -113,7 +122,7 @@ function convertMarkdownToHtml(filename, type, text, config) {
       .use(markdownItToc)
       .use(markdownItKatex)
       .use(markdownItPlantuml)
-      .use(markdownItMermaid)
+      .use(markdownItMermaidPlugin)
 
     return md.render(text)
 
